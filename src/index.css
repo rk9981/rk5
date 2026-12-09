@@ -693,6 +693,32 @@ th {
   }
 }
 
+/* Official PWD Measurement & Abstract Excel Sheet Styling */
+.sor-table {
+  border: 2px solid #0f766e;
+  border-collapse: collapse;
+}
+.sor-table th,
+.sor-table td {
+  border: 1px solid #94a3b8;
+  padding: 8px 9px;
+}
+.sor-table thead th {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+.sor-table tr.sor-row-header td,
+.sor-table tr.sor-row-single td {
+  border-top: 2px solid #0f766e;
+}
+.sor-table tr.sor-row-subtotal td {
+  border-top: 1.5px solid #334155;
+  border-bottom: 2px solid #0f766e;
+}
+.sor-table tr.sor-row-grand td {
+  border-top: 2px solid #0f766e;
+  border-bottom: 4px double #0f766e;
+}
+
 @media print {
   body {
     background: white !important;
@@ -702,8 +728,13 @@ th {
     min-height: 120px !important;
     background: #092b50 !important;
   }
-  .steps, .actions, .add, .remove, #logoutBtn {
+  .steps, .actions, .add, .remove, #logoutBtn, #cgPwdSorSection button {
     display: none !important;
+  }
+  .sor-rate-input {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
   }
   .wrap {
     margin: 0 auto !important;

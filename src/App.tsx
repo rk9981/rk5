@@ -3,7 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  buildCgPwdSorData,
+  downloadCgPwdSorExcel,
+  DEFAULT_CG_PWD_SOR_RATES,
+  CgPwdSorInput,
+} from './cgPwdSor';
 
 interface ExcavationPitItem {
   id: number;
@@ -257,6 +263,11 @@ export default function App() {
   const [miscRate, setMiscRate] = useState<number>(0); // ₹ Lump sum
   const [wastage, setWastage] = useState<number>(5); // %
   const [contingency, setContingency] = useState<number>(3); // %
+
+  // CG PWD Building SOR Rates state (editable by user circle/division)
+  const [sorRates, setSorRates] = useState<Record<string, number>>(() => ({
+    ...DEFAULT_CG_PWD_SOR_RATES,
+  }));
 
   // Results state
   const [showResult, setShowResult] = useState<boolean>(false);
@@ -755,6 +766,129 @@ export default function App() {
   const liveFloors = Math.max(1, Number(floors) || 1);
   const liveGrossPlasterQty = 2 * (Number(wallLength) || 0) * (Number(wallHeight) || 0) * liveFloors;
   const liveNetPlasterArea = Math.max(0, liveGrossPlasterQty - totalOpeningsArea);
+
+  // CG PWD Building SOR Measurement & Abstract Input + Live Sheet Computation
+  const cgPwdSorInput: CgPwdSorInput = useMemo(
+    () => ({
+      projectName: project || 'Your Project',
+      buildingType,
+      floors,
+      plotL,
+      plotW,
+      builtAreaPerFloor: area,
+      excavationPits,
+      trenchLength,
+      trenchWidth,
+      trenchDepth,
+      footings,
+      columns,
+      plinthBeamLength,
+      plinthBeamW,
+      plinthBeamD,
+      beamLength,
+      beamW,
+      beamD,
+      slabs,
+      mixC,
+      mixS,
+      mixA,
+      steelFactor,
+      miscRcc,
+      wallLength,
+      wallHeight,
+      wallThick,
+      mortarC,
+      mortarS,
+      doorsList,
+      windowsList,
+      ventsList,
+      floorArea,
+      wallTilesArea,
+      plasterThick,
+      paintCoats,
+      electricalPoints,
+      plumbingFixtures,
+      waterproofArea,
+      contingencyPct: contingency,
+      sorRates,
+    }),
+    [
+      project,
+      buildingType,
+      floors,
+      plotL,
+      plotW,
+      area,
+      excavationPits,
+      trenchLength,
+      trenchWidth,
+      trenchDepth,
+      footings,
+      columns,
+      plinthBeamLength,
+      plinthBeamW,
+      plinthBeamD,
+      beamLength,
+      beamW,
+      beamD,
+      slabs,
+      mixC,
+      mixS,
+      mixA,
+      steelFactor,
+      miscRcc,
+      wallLength,
+      wallHeight,
+      wallThick,
+      mortarC,
+      mortarS,
+      doorsList,
+      windowsList,
+      ventsList,
+      floorArea,
+      wallTilesArea,
+      plasterThick,
+      paintCoats,
+      electricalPoints,
+      plumbingFixtures,
+      waterproofArea,
+      contingency,
+      sorRates,
+    ]
+  );
+
+  const cgPwdSorData = useMemo(() => buildCgPwdSorData(cgPwdSorInput), [cgPwdSorInput]);
+
+  const handleSorRateChange = (sorNo: string, value: number) => {
+    setSorRates((prev) => ({
+      ...prev,
+      [sorNo]: Number.isFinite(value) && value >= 0 ? value : 0,
+    }));
+  };
+
+  const handleResetSorRates = () => {
+    setSorRates({ ...DEFAULT_CG_PWD_SOR_RATES });
+  };
+
+  const handleDownloadSorExcel = () => {
+    downloadCgPwdSorExcel(
+      cgPwdSorInput,
+      cgPwdSorData,
+      calcData
+        ? {
+            brickQty: calcData.brickQty,
+            cementBags: calcData.cement,
+            sandCum: calcData.sand,
+            aggCum: calcData.agg,
+            steelKg: calcData.steel,
+            totalMaterialCost: calcData.totalMaterialCost,
+            totalLabourCost: calcData.totalLabourCost,
+            wastagePct: Number(wastage) || 0,
+            cementBreakdown: calcData.cementBreakdown,
+          }
+        : undefined
+    );
+  };
 
   // Calculate full estimation in Metric
   const handleCalculate = () => {
@@ -3449,8 +3583,234 @@ export default function App() {
               <b>Engineering Note:</b> This preliminary planning estimate uses standard civil engineering volumetric formulas. All newly added architectural options (Floor Tiles, Wall Dado Tiles, Doors, Windows, Ventilators, and Slab Formwork) are itemized at their respective unit rates in the BOQ. Concrete dry-volume conversion factor 1.54 is utilized for RCC concrete (1 standard cement bag = 50 kg ~ 0.0347 m³), and mortar dry-volume factor 1.33 for brickwork and plastering. All openings are deducted from masonry and plastering. Always consult a licensed civil or structural engineer to review site conditions and structural drawings.
             </div>
 
-            <div className="actions">
+            {/* 4. CHHATTISGARH PWD (CG PWD) BUILDING SOR MEASUREMENT & ABSTRACT SHEET */}
+            <div
+              id="cgPwdSorSection"
+              style={{
+                background: '#ffffff',
+                border: '1.5px solid #0f766e',
+                borderRadius: '12px',
+                padding: '20px',
+                margin: '22px 0',
+                boxShadow: '0 4px 18px rgba(15, 118, 110, 0.12)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '12px',
+                  marginBottom: '14px',
+                  borderBottom: '1px solid #ccfbf1',
+                  paddingBottom: '12px',
+                }}
+              >
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '18px', color: '#115e59', fontWeight: 800 }}>
+                    📋 Chhattisgarh PWD (CG PWD) Building SOR — Measurement &amp; Abstract Sheet
+                  </h3>
+                  <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#0f766e' }}>
+                    Auto-populated from your entered dimensions with CG PWD SOR Item Codes &amp; Rates (Rates are editable inline before Excel download)
+                  </p>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn secondary"
+                    onClick={handleResetSorRates}
+                    style={{ padding: '8px 12px', fontSize: '12px' }}
+                  >
+                    ↺ Reset CG PWD SOR Rates
+                  </button>
+                  <div
+                    style={{
+                      background: '#ccfbf1',
+                      padding: '7px 14px',
+                      borderRadius: '20px',
+                      color: '#115e59',
+                      fontWeight: 800,
+                      fontSize: '14px',
+                    }}
+                  >
+                    SOR Total: {money(cgPwdSorData.sorGrandTotal)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sor-table" style={{ margin: 0, minWidth: '920px' }}>
+                  <thead>
+                    <tr style={{ background: '#0f766e', color: '#ffffff' }}>
+                      <th rowSpan={2} style={{ background: '#0f766e', color: '#fff', textAlign: 'center', width: '50px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+                        S.N.
+                      </th>
+                      <th rowSpan={2} style={{ background: '#0f766e', color: '#fff', textAlign: 'center', width: '80px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+                        SOR NO
+                      </th>
+                      <th rowSpan={2} style={{ background: '#0f766e', color: '#fff', minWidth: '280px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+                        ITEM DESCRIPTION (CG PWD BUILDING SOR)
+                      </th>
+                      <th colSpan={4} style={{ background: '#115e59', color: '#fef08a', textAlign: 'center', borderBottom: '1px solid rgba(255,255,255,0.25)', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+                        MEASUREMENT
+                      </th>
+                      <th rowSpan={2} style={{ background: '#0f766e', color: '#fff', textAlign: 'right', width: '100px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+                        QUANTITY
+                      </th>
+                      <th rowSpan={2} style={{ background: '#0f766e', color: '#fff', textAlign: 'right', width: '110px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+                        RATE (₹)
+                      </th>
+                      <th rowSpan={2} style={{ background: '#0f766e', color: '#fff', textAlign: 'center', width: '70px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>
+                        UNIT
+                      </th>
+                      <th rowSpan={2} style={{ background: '#0f766e', color: '#fff', textAlign: 'right', width: '125px' }}>
+                        AMOUNT (₹)
+                      </th>
+                    </tr>
+                    <tr style={{ background: '#115e59', color: '#fff' }}>
+                      <th style={{ background: '#134e4a', color: '#ccfbf1', textAlign: 'center', width: '68px' }}>NOS</th>
+                      <th style={{ background: '#134e4a', color: '#ccfbf1', textAlign: 'center', width: '68px' }}>L (m)</th>
+                      <th style={{ background: '#134e4a', color: '#ccfbf1', textAlign: 'center', width: '68px' }}>W (m)</th>
+                      <th style={{ background: '#134e4a', color: '#ccfbf1', textAlign: 'center', width: '68px', borderRight: '1px solid rgba(255,255,255,0.2)' }}>H/D (m)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(() => {
+                      let activeSorNo = '';
+                      return cgPwdSorData.rows.map((row, idx) => {
+                        if (row.sorNo) {
+                          activeSorNo = row.sorNo;
+                        }
+                        const isHeader = row.rowType === 'header';
+                        const isSubtotal = row.rowType === 'subtotal';
+                        const isSingle = row.rowType === 'single';
+                        const isSub = row.rowType === 'sub';
+                        const rowSorCode = row.sorNo || activeSorNo;
+
+                        return (
+                          <tr
+                            key={idx}
+                            className={
+                              isHeader
+                                ? 'sor-row-header'
+                                : isSubtotal
+                                  ? 'sor-row-subtotal'
+                                  : isSingle
+                                    ? 'sor-row-single'
+                                    : 'sor-row-sub'
+                            }
+                            style={{
+                              background: isHeader
+                                ? '#f0fdfa'
+                                : isSubtotal
+                                  ? '#ecfdf5'
+                                  : isSingle
+                                    ? '#ffffff'
+                                    : '#f8fafc',
+                              fontWeight: isHeader || isSubtotal || isSingle ? 600 : 400,
+                              color: isSub && typeof row.nos === 'number' && row.nos < 0 ? '#b91c1c' : '#1e293b',
+                            }}
+                          >
+                            <td style={{ textAlign: 'center', fontWeight: 700, color: '#0f766e' }}>
+                              {row.sn}
+                            </td>
+                            <td style={{ textAlign: 'center', fontWeight: 700, color: '#0369a1' }}>
+                              {row.sorNo}
+                            </td>
+                            <td
+                              style={{
+                                paddingLeft: isSub ? '22px' : '10px',
+                                fontSize: isSub ? '12.5px' : '13px',
+                              }}
+                            >
+                              {row.description}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              {row.nos !== '' ? fmt(Number(row.nos)) : ''}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              {row.l !== '' ? fmt(Number(row.l)) : ''}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              {row.w !== '' ? fmt(Number(row.w)) : ''}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              {row.hd !== '' ? fmt(Number(row.hd)) : ''}
+                            </td>
+                            <td style={{ textAlign: 'right', fontWeight: isSubtotal || isSingle ? 700 : 500 }}>
+                              {row.qty !== '' ? fmt(Number(row.qty)) : ''}
+                            </td>
+                            <td style={{ textAlign: 'right' }}>
+                              {isSingle || isSubtotal ? (
+                                <input
+                                  type="number"
+                                  min={0}
+                                  step="0.5"
+                                  className="sor-rate-input"
+                                  aria-label={`SOR ${rowSorCode} Rate`}
+                                  value={sorRates[rowSorCode] ?? row.rate}
+                                  onChange={(e) =>
+                                    handleSorRateChange(rowSorCode, Number(e.target.value))
+                                  }
+                                  style={{
+                                    width: '86px',
+                                    padding: '4px 6px',
+                                    textAlign: 'right',
+                                    border: '1px solid #99f6e4',
+                                    borderRadius: '6px',
+                                    background: '#f0fdfa',
+                                    fontWeight: 700,
+                                    color: '#0f766e',
+                                    fontSize: '13px',
+                                  }}
+                                />
+                              ) : (
+                                ''
+                              )}
+                            </td>
+                            <td style={{ textAlign: 'center', fontWeight: 600, color: '#475569' }}>
+                              {row.unit}
+                            </td>
+                            <td style={{ textAlign: 'right', fontWeight: 700, color: '#0f766e' }}>
+                              {row.amount !== '' ? money(Number(row.amount)) : ''}
+                            </td>
+                          </tr>
+                        );
+                      });
+                    })()}
+                    <tr className="sor-row-subtotal" style={{ background: '#e0f2fe', fontWeight: 700 }}>
+                      <td colSpan={10} style={{ textAlign: 'right', color: '#0c4a6e' }}>
+                        Total Estimated Cost as per CG PWD Building SOR
+                      </td>
+                      <td style={{ textAlign: 'right', color: '#0c4a6e' }}>
+                        {money(cgPwdSorData.sorSubtotal)}
+                      </td>
+                    </tr>
+                    <tr style={{ background: '#f8fafc', color: '#475569' }}>
+                      <td colSpan={10} style={{ textAlign: 'right' }}>
+                        Add: Contingency &amp; Work-Charged Margin ({fmt(cgPwdSorData.contingencyPct)}%)
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        {money(cgPwdSorData.contingencyAmt)}
+                      </td>
+                    </tr>
+                    <tr className="sor-row-grand" style={{ background: '#ccfbf1', fontWeight: 800, fontSize: '14px' }}>
+                      <td colSpan={10} style={{ textAlign: 'right', color: '#134e4a' }}>
+                        GRAND TOTAL PROJECT ESTIMATE (CG PWD BUILDING SOR)
+                      </td>
+                      <td style={{ textAlign: 'right', color: '#134e4a' }}>
+                        {money(cgPwdSorData.sorGrandTotal)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button
+                type="button"
                 className="btn secondary"
                 onClick={() => {
                   setShowResult(false);
@@ -3459,9 +3819,28 @@ export default function App() {
               >
                 ← Edit Rates
               </button>
-              <button className="btn primary" onClick={() => window.print()}>
-                Print / Save PDF Report
-              </button>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => window.print()}
+                >
+                  Print / Save PDF Report
+                </button>
+                <button
+                  type="button"
+                  id="downloadExcelBtn"
+                  className="btn"
+                  onClick={handleDownloadSorExcel}
+                  style={{
+                    background: 'linear-gradient(120deg, #059669, #10b981)',
+                    color: '#ffffff',
+                    boxShadow: '0 4px 12px rgba(5, 150, 105, 0.28)',
+                  }}
+                >
+                  ⬇ Download CG PWD SOR Excel (.xlsx)
+                </button>
+              </div>
             </div>
           </section>
         )}
